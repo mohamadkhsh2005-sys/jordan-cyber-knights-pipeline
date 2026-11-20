@@ -1,0 +1,46 @@
+name: Secure CI/CD Pipeline - Jordan Cyber Knights
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  security-gates:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository code
+        uses: actions/checkout@v4
+        with:
+          # مهم لـ TruffleHog حتى يفحص تاريخ التعديلات (Git History) بالكامل
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # البوابة 1: فحص الكود الساكن (SAST)
+      - name: Gate 1 - Bandit SAST Scan
+        run: |
+          pip install bandit
+          bandit -r . -f json -o bandit_report.json || true
+          echo "Bandit scan finished."
+
+      # البوابة 2: كشف الأسرار والمفاتيح المسربة (Secret Scanning)
+      - name: Gate 2 - TruffleHog Secret Scan
+        uses: trufflesecurity/trufflehog@main
+        continue-on-error: true
+        with:
+          extra_args: --results=verified,unknown
+
+      # البوابة 3: فحص المكتبات الخارجية (SCA)
+      - name: Gate 3 - Trivy Dependency Scan
+        uses: aquasecurity/trivy-action@master
+        continue-on-error: true
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'table'
+          severity: 'CRITICAL,HIGH,MEDIUM'
