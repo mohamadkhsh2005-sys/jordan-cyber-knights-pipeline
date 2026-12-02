@@ -1,0 +1,32 @@
+{
+  "schema_version": "1",
+  "run_id": "example-run-1",
+  "repository": "mohamadkhsh2005-sys/jordan-cyber-knights-pipeline",
+  "commit_sha": "EXAMPLE_COMMIT_SHA",
+  "branch": "main",
+  "scans": [
+    {
+      "tool": "custom_analyzer",
+      "tool_version": "0.1.0",
+      "status": "completed",
+      "duration_ms": 120,
+      "error": null,
+      "findings": [
+        {
+          "rule_id": "PY001",
+          "category": "unsafe_execution",
+          "severity": "HIGH",
+          "confidence": "MEDIUM",
+          "file": "evaluation/examples/unsafe_eval.py",
+          "line": 3,
+          "message": "User input reaches eval.",
+          "evidence": "input -> value -> eval",
+          "recommendation": "Replace eval with explicit input parsing.",
+          "package": null,
+          "installed_version": null,
+          "fixed_version": null
+        }
+      ]
+    }
+  ]
+}
