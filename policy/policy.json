@@ -1,0 +1,19 @@
+{
+  "policy_version": "1",
+  "required_tools": [
+    "custom_analyzer",
+    "bandit",
+    "trufflehog",
+    "trivy"
+  ],
+  "blocking_severities": [
+    "MEDIUM",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "block_on_secret_finding": true,
+  "block_on_unknown_severity": true,
+  "block_on_scan_error": true,
+  "block_on_missing_required_tool": true,
+  "block_on_skipped_required_tool": true
+}
