@@ -1,0 +1,32 @@
+{
+  "run_id": "run-1001",
+  "commit_hash": "a1b2c3d",
+  "branch": "main",
+  "status": "blocked",
+  "decision_reason": "تم منع النشر بسبب وجود ثغرة عالية الخطورة (High) في الكود.",
+  "tools": [
+    {"name": "Bandit", "status": "مكتمل", "findings": 1},
+    {"name": "TruffleHog", "status": "مكتمل", "findings": 0},
+    {"name": "Trivy", "status": "فشل", "findings": 0}
+  ],
+  "findings": [
+    {
+      "tool": "Bandit",
+      "severity": "High",
+      "file": "app/db.py",
+      "line": 42,
+      "package": null,
+      "reason": "SQL Injection possible",
+      "action": "منع (Block)"
+    },
+    {
+      "tool": "Trivy",
+      "severity": "Medium",
+      "file": "requirements.txt",
+      "line": null,
+      "package": "requests==2.25.0",
+      "reason": "Known vulnerability CVE-2024-1234",
+      "action": "تحذير (Warn)"
+    }
+  ]
+}

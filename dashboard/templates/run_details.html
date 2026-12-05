@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block title %}Run Details - AI Security{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>تفاصيل التشغيل: {{ run.run_id }}</h2>
+    <a href="/runs" class="btn btn-outline-secondary">العودة للتشغيلات</a>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card p-3 bg-white h-100">
+            <h5 class="text-muted">معلومات التشغيل</h5>
+            <p class="mb-1"><strong>الفرع:</strong> {{ run.branch }}</p>
+            <p class="mb-1"><strong>نسخة الكود:</strong> <code>{{ run.commit_hash }}</code></p>
+            <p class="mb-0"><strong>الحالة:</strong> 
+                {% if run.status == 'blocked' %}
+                    <span class="badge bg-danger">مرفوض (Blocked)</span>
+                {% elif run.status == 'completed_empty' %}
+                    <span class="badge bg-success">مكتمل - لا نتائج</span>
+                {% elif run.status == 'failed' %}
+                    <span class="badge bg-warning text-dark">فشل تقني</span>
+                {% endif %}
+            </p>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card p-3 bg-white h-100">
+            <h5 class="text-muted">سبب القرار</h5>
+            <p class="mb-0 text-danger fw-bold">{{ run.decision_reason }}</p>
+        </div>
+    </div>
+</div>
+
+<!-- نتائج الأدوات -->
+<div class="card p-4 mb-4 bg-white">
+    <h4 class="mb-3">نتائج الأدوات (Tools)</h4>
+    <div class="row">
+        {% for tool in run.tools %}
+        <div class="col-md-4 mb-3">
+            <div class="border rounded p-3 h-100">
+                <h5>{{ tool.name }}</h5>
+                <p class="mb-1">الحالة: <span class="badge bg-secondary">{{ tool.status }}</span></p>
+                <p class="mb-0">النتائج: <strong>{{ tool.findings }}</strong></p>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- الثغرات المكتشفة -->
+<div class="card p-4 bg-white">
+    <h4 class="mb-3">الثغرات المكتشفة (Findings)</h4>
+    <table class="table table-bordered table-hover align-middle">
+        <thead class="table-light">
+            <tr>
+                <th>الأداة</th>
+                <th>الشدة</th>
+                <th>الملف / الحزمة</th>
+                <th>سبب الكشف</th>
+                <th>الإجراء</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for finding in run.findings %}
+            <tr>
+                <td><strong>{{ finding.tool }}</strong></td>
+                <td>
+                    {% if finding.severity == 'High' %}
+                        <span class="badge bg-danger">عالية (High)</span>
+                    {% elif finding.severity == 'Medium' %}
+                        <span class="badge bg-warning text-dark">متوسطة (Medium)</span>
+                    {% else %}
+                        <span class="badge bg-info text-dark">{{ finding.severity }}</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if finding.file %}
+                        <code>{{ finding.file }}</code> {% if finding.line %}:{{ finding.line }}{% endif %}
+                    {% elif finding.package %}
+                        <code>{{ finding.package }}</code>
+                    {% else %}
+                        -
+                    {% endif %}
+                </td>
+                <td>{{ finding.reason }}</td>
+                <td>
+                    {% if finding.action == 'منع (Block)' %}
+                        <span class="text-danger fw-bold">{{ finding.action }}</span>
+                    {% else %}
+                        <span class="text-warning fw-bold">{{ finding.action }}</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <!-- حالة: لا توجد نتائج -->
+            <tr>
+                <td colspan="5" class="text-center text-muted py-4">
+                    لا توجد نتائج أو ثغرات مسجلة في هذا التشغيل.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

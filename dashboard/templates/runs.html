@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}Runs - AI Security{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>التشغيلات (Runs)</h2>
+</div>
+
+<!-- الفلاتر -->
+<div class="card p-3 mb-4 bg-white">
+    <form method="GET" action="/runs" class="row g-3">
+        <div class="col-md-4">
+            <label class="form-label">فلترة حسب الحالة</label>
+            <select name="status" class="form-select">
+                <option value="">الكل</option>
+                <option value="blocked">فشل - تم المنع (Blocked)</option>
+                <option value="completed_empty">مكتمل - لا توجد نتائج (Clean)</option>
+                <option value="failed">فشل تقني (Failed)</option>
+            </select>
+        </div>
+        <div class="col-md-2 d-flex align-items-end">
+            <button type="submit" class="btn btn-primary w-100">تطبيق</button>
+        </div>
+    </form>
+</div>
+
+<!-- جدول التشغيلات -->
+<div class="card p-4">
+    <table class="table table-hover align-middle">
+        <thead class="table-dark">
+            <tr>
+                <th>رقم التشغيل</th>
+                <th>نسخة الكود (Commit)</th>
+                <th>الفرع (Branch)</th>
+                <th>الوقت</th>
+                <th>الحالة</th>
+                <th>إجراء</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for run in runs %}
+            <tr>
+                <td>{{ run.run_id }}</td>
+                <td><code>{{ run.commit_hash }}</code></td>
+                <td>{{ run.branch }}</td>
+                <td>{{ run.timestamp }}</td>
+                <td>
+                    {% if run.status == 'blocked' %}
+                        <span class="badge bg-danger">مرفوض (Blocked)</span>
+                    {% elif run.status == 'completed_empty' %}
+                        <span class="badge bg-success">مكتمل - لا نتائج</span>
+                    {% elif run.status == 'failed' %}
+                        <span class="badge bg-warning text-dark">فشل تقني</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <a href="/runs/{{ run.run_id }}" class="btn btn-sm btn-outline-primary">التفاصيل</a>
+                </td>
+            </tr>
+            {% else %}
+            <!-- حالة: لا توجد نتائج -->
+            <tr>
+                <td colspan="6" class="text-center text-muted py-4">
+                    لا توجد تشغيلات مطابقة للفلتر الحالي.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
