@@ -12,15 +12,14 @@
     <div class="col-md-6">
         <div class="card p-3 bg-white h-100">
             <h5 class="text-muted">معلومات التشغيل</h5>
+            <p class="mb-1"><strong>المستودع:</strong> {{ run.repository }}</p>
             <p class="mb-1"><strong>الفرع:</strong> {{ run.branch }}</p>
-            <p class="mb-1"><strong>نسخة الكود:</strong> <code>{{ run.commit_hash }}</code></p>
+            <p class="mb-1"><strong>نسخة الكود:</strong> <code>{{ run.commit_sha }}</code></p>
             <p class="mb-0"><strong>الحالة:</strong> 
-                {% if run.status == 'blocked' %}
+                {% if run.decision == 'blocked' %}
                     <span class="badge bg-danger">مرفوض (Blocked)</span>
-                {% elif run.status == 'completed_empty' %}
-                    <span class="badge bg-success">مكتمل - لا نتائج</span>
-                {% elif run.status == 'failed' %}
-                    <span class="badge bg-warning text-dark">فشل تقني</span>
+                {% else %}
+                    <span class="badge bg-success">مقبول (Passed)</span>
                 {% endif %}
             </p>
         </div>
@@ -35,14 +34,15 @@
 
 <!-- نتائج الأدوات -->
 <div class="card p-4 mb-4 bg-white">
-    <h4 class="mb-3">نتائج الأدوات (Tools)</h4>
+    <h4 class="mb-3">حالة الأدوات (Scans)</h4>
     <div class="row">
-        {% for tool in run.tools %}
-        <div class="col-md-4 mb-3">
+        {% for scan in run.scans %}
+        <div class="col-md-3 mb-3">
             <div class="border rounded p-3 h-100">
-                <h5>{{ tool.name }}</h5>
-                <p class="mb-1">الحالة: <span class="badge bg-secondary">{{ tool.status }}</span></p>
-                <p class="mb-0">النتائج: <strong>{{ tool.findings }}</strong></p>
+                <h5>{{ scan.tool }}</h5>
+                <p class="mb-1">الإصدار: {{ scan.tool_version }}</p>
+                <p class="mb-1">الحالة: <span class="badge bg-secondary">{{ scan.status }}</span></p>
+                <p class="mb-0">النتائج: <strong>{{ scan.findings|length }}</strong></p>
             </div>
         </div>
         {% endfor %}
@@ -56,50 +56,41 @@
         <thead class="table-light">
             <tr>
                 <th>الأداة</th>
+                <th>معرف القاعدة</th>
                 <th>الشدة</th>
                 <th>الملف / الحزمة</th>
-                <th>سبب الكشف</th>
-                <th>الإجراء</th>
+                <th>السبب</th>
+                <th>الحل المقترح</th>
             </tr>
         </thead>
         <tbody>
-            {% for finding in run.findings %}
-            <tr>
-                <td><strong>{{ finding.tool }}</strong></td>
-                <td>
-                    {% if finding.severity == 'High' %}
-                        <span class="badge bg-danger">عالية (High)</span>
-                    {% elif finding.severity == 'Medium' %}
-                        <span class="badge bg-warning text-dark">متوسطة (Medium)</span>
-                    {% else %}
-                        <span class="badge bg-info text-dark">{{ finding.severity }}</span>
-                    {% endif %}
-                </td>
-                <td>
-                    {% if finding.file %}
-                        <code>{{ finding.file }}</code> {% if finding.line %}:{{ finding.line }}{% endif %}
-                    {% elif finding.package %}
-                        <code>{{ finding.package }}</code>
-                    {% else %}
-                        -
-                    {% endif %}
-                </td>
-                <td>{{ finding.reason }}</td>
-                <td>
-                    {% if finding.action == 'منع (Block)' %}
-                        <span class="text-danger fw-bold">{{ finding.action }}</span>
-                    {% else %}
-                        <span class="text-warning fw-bold">{{ finding.action }}</span>
-                    {% endif %}
-                </td>
-            </tr>
-            {% else %}
-            <!-- حالة: لا توجد نتائج -->
-            <tr>
-                <td colspan="5" class="text-center text-muted py-4">
-                    لا توجد نتائج أو ثغرات مسجلة في هذا التشغيل.
-                </td>
-            </tr>
+            {% for scan in run.scans %}
+                {% for finding in scan.findings %}
+                <tr>
+                    <td><strong>{{ scan.tool }}</strong></td>
+                    <td><code>{{ finding.rule_id }}</code></td>
+                    <td>
+                        {% if finding.severity == 'HIGH' or finding.severity == 'CRITICAL' %}
+                            <span class="badge bg-danger">{{ finding.severity }}</span>
+                        {% elif finding.severity == 'MEDIUM' %}
+                            <span class="badge bg-warning text-dark">{{ finding.severity }}</span>
+                        {% else %}
+                            <span class="badge bg-info text-dark">{{ finding.severity }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if finding.file %}
+                            <code>{{ finding.file }}</code> {% if finding.line %}:{{ finding.line }}{% endif %}
+                        {% elif finding.package %}
+                            <code>{{ finding.package }}</code> (v{{ finding.installed_version }})
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+                    <td>{{ finding.message }}</td>
+                    <td><small class="text-muted">{{ finding.recommendation }}</small></td>
+                </tr>
+                {% endfor %}
             {% endfor %}
         </tbody>
     </table>
