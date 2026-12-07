@@ -1,0 +1,21 @@
+/* Custom styles for the dashboard */
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.card {
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    border: none;
+    border-radius: 10px;
+}
+
+.navbar-brand {
+    font-weight: bold;
+    font-size: 1.5rem;
+}
+
+/* Severity colors */
+.severity-critical { color: #dc3545; font-weight: bold; }
+.severity-high { color: #fd7e14; font-weight: bold; }
+.severity-medium { color: #ffc107; font-weight: bold; }
+.severity-low { color: #0dcaf0; font-weight: bold; }

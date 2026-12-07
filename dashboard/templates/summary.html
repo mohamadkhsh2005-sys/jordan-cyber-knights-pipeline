@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Summary - AI Security{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>لوحة الملخص (Summary)</h2>
+    <span class="badge bg-primary">آخر تحديث: الآن</span>
+</div>
+
+<div class="row">
+    <!-- Card 1 -->
+    <div class="col-md-4">
+        <div class="card p-4 mb-4">
+            <h5 class="text-muted">آخر تشغيل (Latest Run)</h5>
+            <h3>run-2026-001</h3>
+            <p class="mb-0">القرار: <span class="badge bg-danger">مرفوض (Blocked)</span></p>
+        </div>
+    </div>
+    
+    <!-- Card 2 -->
+    <div class="col-md-4">
+        <div class="card p-4 mb-4">
+            <h5 class="text-muted">إجمالي النتائج</h5>
+            <h3>6 نتائج</h3>
+            <p class="mb-0">في آخر فحص</p>
+        </div>
+    </div>
+    
+    <!-- Card 3 -->
+    <div class="col-md-4">
+        <div class="card p-4 mb-4">
+            <h5 class="text-muted">حسب الشدة (By Severity)</h5>
+            <p class="mb-1"><span class="severity-high">عالية (High):</span> 2</p>
+            <p class="mb-0"><span class="severity-medium">متوسطة (Medium):</span> 1</p>
+        </div>
+    </div>
+</div>
+
+<div class="alert alert-info mt-4">
+    <strong>ملاحظة:</strong> هذه الصفحة تجريبية (Mock) لغرض التأكد من عمل القوالب والتصميم. سيتم ربطها بالبيانات الحقيقية لاحقاً.
+</div>
+{% endblock %}

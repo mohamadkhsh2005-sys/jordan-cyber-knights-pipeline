@@ -1,0 +1,102 @@
+{
+  "schema_version": "1",
+  "run_id": "example-run-1",
+  "repository": "mohamadkhsh2005-sys/jordan-cyber-knights-pipeline",
+  "commit_sha": "a1b2c3d",
+  "branch": "main",
+  "decision": "blocked",
+  "decision_reason": "تم منع النشر بسبب وجود ثغرات عالية ومتوسطة الخطورة.",
+  "scans": [
+    {
+      "tool": "custom_analyzer",
+      "tool_version": "0.1.0",
+      "status": "completed",
+      "duration_ms": 120,
+      "error": null,
+      "findings": []
+    },
+    {
+      "tool": "bandit",
+      "tool_version": "1.9.4",
+      "status": "completed",
+      "duration_ms": 450,
+      "error": null,
+      "findings": [
+        {
+          "rule_id": "B605",
+          "category": "Command Injection",
+          "severity": "HIGH",
+          "confidence": "HIGH",
+          "file": "app.py",
+          "line": 8,
+          "message": "Starting a process with a shell, possible injection detected.",
+          "evidence": "os.system(\"ping -c 1\" + ip)",
+          "recommendation": "Use subprocess with a list of arguments instead.",
+          "package": null,
+          "installed_version": null,
+          "fixed_version": null
+        },
+        {
+          "rule_id": "B608",
+          "category": "SQL Injection",
+          "severity": "MEDIUM",
+          "confidence": "LOW",
+          "file": "app.py",
+          "line": 14,
+          "message": "Possible SQL injection vector through string-based query construction.",
+          "evidence": "query = f\"SELECT * FROM students WHERE name ='{name}'\"",
+          "recommendation": "Use parameterized queries.",
+          "package": null,
+          "installed_version": null,
+          "fixed_version": null
+        }
+      ]
+    },
+    {
+      "tool": "trivy",
+      "tool_version": "0.48.0",
+      "status": "completed",
+      "duration_ms": 800,
+      "error": null,
+      "findings": [
+        {
+          "rule_id": "CVE-2019-1010083",
+          "category": "Vulnerable Dependency",
+          "severity": "HIGH",
+          "confidence": "HIGH",
+          "file": "requirements.txt",
+          "line": null,
+          "message": "Flask 0.12.2 has a known vulnerability.",
+          "evidence": "Flask==0.12.2",
+          "recommendation": "Upgrade Flask to version 2.0.0 or higher.",
+          "package": "Flask",
+          "installed_version": "0.12.2",
+          "fixed_version": "2.0.0"
+        }
+      ]
+    },
+    {
+      "tool": "trufflehog",
+      "tool_version": "3.60.0",
+      "status": "completed",
+      "duration_ms": 200,
+      "error": null,
+      "findings": [
+        {
+          "rule_id": "Hardcoded Password",
+          "category": "Secret",
+          "severity": "LOW",
+          "confidence": "MEDIUM",
+          "file": "app.py",
+          "line": 4,
+          "message": "Possible hardcoded password: 'sharadqah'",
+          "evidence": "password = \"sharadqah\"",
+          "recommendation": "Use environment variables.",
+          "package": null,
+          "installed_version": null,
+          "fixed_version": null
+        }
+      ]
+    }
+  ]
+}
