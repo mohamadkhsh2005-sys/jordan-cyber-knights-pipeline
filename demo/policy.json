@@ -1,0 +1,5 @@
+{
+  "policy_version": "demo-1",
+  "required_tools": ["bandit"],
+  "blocking_severities": ["MEDIUM", "HIGH", "CRITICAL"]
+}
