@@ -15,28 +15,39 @@ import sys
 from datetime import datetime, timezone
 
 
+class ScanFailure(ValueError):
+    """A predefined diagnostic safe to include in public scanner reports."""
+
+
 def scan(target):
     if not target.is_file():
-        raise ValueError("The scan target is missing or is not a file.")
+        raise ScanFailure("The scan target is missing or is not a file.")
     proc = subprocess.run(
         [sys.executable, "-m", "bandit", "-f", "json", str(target)],
         capture_output=True, text=True, timeout=90,
     )
     if proc.returncode not in (0, 1):
-        raise ValueError("Bandit returned an operational error.")
+        raise ScanFailure("Bandit returned an operational error.")
     raw = json.loads(proc.stdout)
-    if raw.get("errors") or not isinstance(raw.get("results"), list):
-        raise ValueError("Bandit report is incomplete or contains scan errors.")
+    if not isinstance(raw, dict):
+        raise ScanFailure("Bandit returned an invalid report structure.")
+    if raw.get("errors"):
+        reasons = " ".join(str(e.get("reason", "")) for e in raw["errors"] if isinstance(e, dict)).lower()
+        if "syntax" in reasons or "parsing" in reasons:
+            raise ScanFailure("Python syntax error in the scanned file. Correct the source syntax and retry.")
+        raise ScanFailure("Bandit could not analyze the scanned file; review its syntax and readability.")
+    if not isinstance(raw.get("results"), list):
+        raise ScanFailure("Bandit report is missing its results list.")
     metrics = raw.get("metrics", {}).get("_totals", {})
     if metrics.get("loc", 0) <= 0:
-        raise ValueError("No source lines were scanned; approval is unavailable.")
+        raise ScanFailure("No source lines were scanned; approval is unavailable.")
     findings = []
     for item in raw["results"]:
         severity = item.get("issue_severity")
         if severity not in {"LOW", "MEDIUM", "HIGH", "CRITICAL"}:
-            raise ValueError("A finding has missing or unknown severity.")
+            raise ScanFailure("A finding has missing or unknown severity.")
         if not item.get("test_id") or not isinstance(item.get("line_number"), int):
-            raise ValueError("A finding is missing its rule or location.")
+            raise ScanFailure("A finding is missing its rule or location.")
         findings.append({
             "rule_id": item["test_id"], "category": "sast",
             "severity": severity, "confidence": item.get("issue_confidence"),
@@ -113,6 +124,10 @@ def main(argv=None):
     findings, error = [], None
     try:
         findings = scan(Path(args.target))
+    except ScanFailure as exc:
+        error = "Scan did not complete: " + str(exc)
+    except json.JSONDecodeError:
+        error = "Bandit returned invalid JSON; no security approval was issued."
     except (ValueError, OSError, subprocess.SubprocessError) as exc:
         # Do not publish raw scanner output, stderr, or source-code excerpts.
         error = "Scan did not complete: " + type(exc).__name__
