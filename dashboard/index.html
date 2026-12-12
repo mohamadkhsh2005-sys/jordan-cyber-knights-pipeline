@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jordan Cyber Knights | Security Gateway Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    html[lang="ar"] body { font-family: 'Cairo', sans-serif; }
+    html[lang="en"] body { font-family: 'Inter', sans-serif; }
+    body { background-color: #0b1120; color: #e2e8f0; }
+    .pulse-dot { animation: pulse 1.8s infinite; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.25); }
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- Header -->
+  <header class="bg-slate-900/90 border-b border-slate-800 sticky top-0 z-20 backdrop-blur">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-extrabold text-xl">
+          🛡️
+        </div>
+        <div>
+          <h1 id="ui-title" class="text-xl font-extrabold text-white">Jordan Cyber Knights — بوابة أمان CI/CD</h1>
+          <p id="ui-subtitle" class="text-xs text-slate-400">مراقبة لحظية لعمليات رفع الكود (Push / PR) وفحص الثغرات للمدير</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <!-- Language Switcher -->
+        <button id="lang-toggle" onclick="toggleLanguage()"
+          class="px-3.5 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition cursor-pointer">
+          🌐 English
+        </button>
+
+        <!-- Live Indicator -->
+        <div class="flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs sm:text-sm font-semibold">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 pulse-dot"></span>
+          <span id="ui-live">متصل بالبث المباشر (Real-Time)</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-6 py-8 space-y-8">
+
+    <!-- Stats Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <p id="ui-stat-total-lbl" class="text-slate-400 text-sm">إجمالي عمليات الفحص</p>
+        <p id="stat-total" class="text-3xl font-extrabold text-white mt-2">0</p>
+      </div>
+      <div class="bg-slate-900 border border-red-900/40 rounded-2xl p-5">
+        <p id="ui-stat-blocked-lbl" class="text-slate-400 text-sm">أكواد تم منع نشرها (BLOCKED)</p>
+        <p id="stat-blocked" class="text-3xl font-extrabold text-red-400 mt-2">0</p>
+      </div>
+      <div class="bg-slate-900 border border-emerald-900/40 rounded-2xl p-5">
+        <p id="ui-stat-allowed-lbl" class="text-slate-400 text-sm">أكواد آمنة ومقبولة (ALLOWED)</p>
+        <p id="stat-allowed" class="text-3xl font-extrabold text-emerald-400 mt-2">0</p>
+      </div>
+      <div class="bg-slate-900 border border-amber-900/40 rounded-2xl p-5">
+        <p id="ui-stat-vulns-lbl" class="text-slate-400 text-sm">إجمالي الثغرات المكتشفة</p>
+        <p id="stat-vulns" class="text-3xl font-extrabold text-amber-400 mt-2">0</p>
+      </div>
+    </section>
+
+    <!-- Live Feed Table + Details Split -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- Pushes List -->
+      <section class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden flex flex-col">
+        <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+          <h2 id="ui-history-title" class="font-bold text-white">سجل أكواد الموظفين (Push History)</h2>
+          <span id="ui-history-hint" class="text-xs text-slate-400">اضغط على أي عملية للتفاصيل</span>
+        </div>
+        <div id="push-list" class="divide-y divide-slate-800 max-h-[650px] overflow-y-auto">
+          <div id="ui-waiting" class="p-8 text-center text-slate-500 text-sm">
+            بانتظار وصول أول عملية Push من الموظفين...
+          </div>
+        </div>
+      </section>
+
+      <!-- Selected Push Diagnosis & Fix -->
+      <section class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-6">
+        <div id="details-panel"></div>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    const I18N = {
+      ar: {
+        dir: 'rtl',
+        toggleBtn: '🌐 English',
+        title: 'Jordan Cyber Knights — بوابة أمان CI/CD',
+        subtitle: 'مراقبة لحظية لعمليات رفع الكود (Push / PR) وفحص الثغرات للمدير',
+        live: 'متصل بالبث المباشر (Real-Time)',
+        statTotal: 'إجمالي عمليات الفحص',
+        statBlocked: 'أكواد تم منع نشرها (BLOCKED)',
+        statAllowed: 'أكواد آمنة ومقبولة (ALLOWED)',
+        statVulns: 'إجمالي الثغرات المكتشفة',
+        historyTitle: 'سجل أكواد الموظفين (Push History)',
+        historyHint: 'اضغط على أي عملية للتفاصيل',
+        waiting: 'بانتظار وصول أول عملية Push من الموظفين...',
+        emptyTitle: 'اختر عملية Push من القائمة لعرض التشخيص الكامل',
+        emptySub: 'سيظهر هنا سبب المنع، موقع الثغرة في الملف، والحل المقترح للموظف',
+        badgeBlocked: '⛔ ممنوع النشر',
+        badgeAllowed: '✅ مسموح',
+        vulnsCount: 'الثغرات',
+        reportTitle: 'تقرير الفحص الأمني —',
+        branch: 'الفرع',
+        repo: 'المستودع',
+        decisionBlocked: '⛔ القرار: تم حظر الدمج والنشر',
+        decisionAllowed: '✅ القرار: الكود سليم وجاهز للنشر',
+        reasonsTitle: 'أسباب منع الكود حسب السياسة الأمنية:',
+        findingsTitle: 'تشخيص الثغرات والحلول المقترحة',
+        cleanCode: '🎉 لم يتم العثور على أي ثغرات أمنية في هذا الكود!',
+        fixLabel: '💡 الحل المقترح:',
+        defaultFix: 'مراجعة الكود وتطبيق معايير الأمان.',
+        defaultDev: 'موظف',
+        defaultCommit: 'تحديث على الكود'
+      },
+      en: {
+        dir: 'ltr',
+        toggleBtn: '🌐 العربية',
+        title: 'Jordan Cyber Knights — CI/CD Security Gateway',
+        subtitle: 'Real-time employee code push monitoring, vulnerability diagnosis & policy enforcement',
+        live: 'Live Connected (Real-Time)',
+        statTotal: 'Total Security Scans',
+        statBlocked: 'Blocked Pushes (BLOCKED)',
+        statAllowed: 'Approved Pushes (ALLOWED)',
+        statVulns: 'Total Vulnerabilities Found',
+        historyTitle: 'Employee Code Pushes',
+        historyHint: 'Click any push to inspect',
+        waiting: 'Waiting for incoming employee code pushes...',
+        emptyTitle: 'Select a push from the list to inspect full diagnosis',
+        emptySub: 'Blocking reasons, exact file/line locations, and remediation steps will appear here',
+        badgeBlocked: '⛔ BLOCKED',
+        badgeAllowed: '✅ ALLOWED',
+        vulnsCount: 'Findings',
+        reportTitle: 'Security Scan Report —',
+        branch: 'Branch',
+        repo: 'Repository',
+        decisionBlocked: '⛔ Decision: Merge & Deploy Blocked',
+        decisionAllowed: '✅ Decision: Clean & Approved',
+        reasonsTitle: 'Policy Violation Reasons:',
+        findingsTitle: 'Vulnerability Diagnosis & Remediation',
+        cleanCode: '🎉 Zero security vulnerabilities detected in this push!',
+        fixLabel: '💡 Recommended Fix:',
+        defaultFix: 'Review code and apply secure coding best practices.',
+        defaultDev: 'Developer',
+        defaultCommit: 'Code update'
+      }
+    };
+
+    let currentLang = localStorage.getItem('jck_lang') || 'ar';
+    let reports = [];
+    let selectedIndex = 0;
+
+    function t(key) {
+      return I18N[currentLang][key] || key;
+    }
+
+    function applyLanguageUI() {
+      const htmlEl = document.documentElement;
+      htmlEl.lang = currentLang;
+      htmlEl.dir = t('dir');
+
+      document.getElementById('lang-toggle').textContent = t('toggleBtn');
+      document.getElementById('ui-title').textContent = t('title');
+      document.getElementById('ui-subtitle').textContent = t('subtitle');
+      document.getElementById('ui-live').textContent = t('live');
+      document.getElementById('ui-stat-total-lbl').textContent = t('statTotal');
+      document.getElementById('ui-stat-blocked-lbl').textContent = t('statBlocked');
+      document.getElementById('ui-stat-allowed-lbl').textContent = t('statAllowed');
+      document.getElementById('ui-stat-vulns-lbl').textContent = t('statVulns');
+      document.getElementById('ui-history-title').textContent = t('historyTitle');
+      document.getElementById('ui-history-hint').textContent = t('historyHint');
+
+      renderPushList();
+      if (reports.length > 0) {
+        selectReport(selectedIndex);
+      } else {
+        renderEmptyDetails();
+      }
+    }
+
+    function toggleLanguage() {
+      currentLang = currentLang === 'ar' ? 'en' : 'ar';
+      localStorage.setItem('jck_lang', currentLang);
+      applyLanguageUI();
+    }
+
+    function updateStats() {
+      const total = reports.length;
+      const blocked = reports.filter(r => r.decision === 'BLOCKED').length;
+      const allowed = reports.filter(r => r.decision === 'ALLOWED').length;
+      const vulns = reports.reduce((acc, r) => acc + (r.policy_evaluation?.total_findings || 0), 0);
+
+      document.getElementById('stat-total').textContent = total;
+      document.getElementById('stat-blocked').textContent = blocked;
+      document.getElementById('stat-allowed').textContent = allowed;
+      document.getElementById('stat-vulns').textContent = vulns;
+    }
+
+    function severityBadge(sev) {
+      const map = {
+        CRITICAL: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
+        HIGH: 'bg-red-500/20 text-red-300 border-red-500/40',
+        MEDIUM: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+        LOW: 'bg-sky-500/20 text-sky-300 border-sky-500/40',
+      };
+      return map[sev] || 'bg-slate-700 text-slate-300 border-slate-600';
+    }
+
+    function renderEmptyDetails() {
+      document.getElementById('details-panel').innerHTML = `
+        <div class="h-96 flex flex-col items-center justify-center text-center text-slate-500">
+          <span class="text-4xl mb-3">🔍</span>
+          <p class="font-semibold text-slate-400">${t('emptyTitle')}</p>
+          <p class="text-xs mt-1">${t('emptySub')}</p>
+        </div>
+      `;
+    }
+
+    function renderPushList() {
+      const container = document.getElementById('push-list');
+      if (reports.length === 0) {
+        container.innerHTML = `<div class="p-8 text-center text-slate-500 text-sm">${t('waiting')}</div>`;
+        return;
+      }
+
+      const alignClass = currentLang === 'ar' ? 'text-right' : 'text-left';
+      const activeBorder = currentLang === 'ar' ? 'border-r-4 border-emerald-400' : 'border-l-4 border-emerald-400';
+
+      container.innerHTML = reports.map((rep, idx) => {
+        const isBlocked = rep.decision === 'BLOCKED';
+        const isSelected = idx === selectedIndex;
+        const shaShort = (rep.commit_sha || '').slice(0, 7) || 'local';
+        const locale = currentLang === 'ar' ? 'ar-JO' : 'en-US';
+        const timeStr = rep.timestamp ? new Date(rep.timestamp).toLocaleTimeString(locale) : '';
+
+        return `
+          <button onclick="selectReport(${idx})"
+            class="w-full ${alignClass} p-4 transition hover:bg-slate-800/70 ${isSelected ? 'bg-slate-800/90 ' + activeBorder : ''}">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-white text-sm">👤 ${rep.author || t('defaultDev')}</span>
+                <span class="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">${rep.branch || 'main'}</span>
+              </div>
+              <span class="text-xs font-extrabold px-2.5 py-1 rounded-full border ${
+                isBlocked
+                  ? 'bg-red-500/15 text-red-400 border-red-500/30'
+                  : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+              }">
+                ${isBlocked ? t('badgeBlocked') : t('badgeAllowed')}
+              </span>
+            </div>
+            <p class="text-xs text-slate-300 mt-2 truncate">${rep.commit_message || t('defaultCommit')}</p>
+            <div class="flex items-center justify-between text-[11px] text-slate-500 mt-2">
+              <span>Commit: <code class="text-slate-400">${shaShort}</code></span>
+              <span>${t('vulnsCount')}: <strong class="text-slate-300">${rep.policy_evaluation?.total_findings ?? 0}</strong> | ${timeStr}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectReport(idx) {
+      selectedIndex = idx;
+      renderPushList();
+      const rep = reports[idx];
+      if (!rep) return;
+
+      const evalData = rep.policy_evaluation || {};
+      const isBlocked = rep.decision === 'BLOCKED';
+      const reasons = evalData.reasons || [];
+
+      const allFindings = [];
+      (rep.scans || []).forEach(scan => {
+        (scan.findings || []).forEach(f => {
+          allFindings.push({ ...f, tool: scan.tool });
+        });
+      });
+
+      const listMargin = currentLang === 'ar' ? 'pl-1' : 'pr-1';
+
+      document.getElementById('details-panel').innerHTML = `
+        <div class="border-b border-slate-800 pb-4 mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="text-lg font-extrabold text-white">${t('reportTitle')} ${rep.author || t('defaultDev')}</h3>
+              <span class="text-xs font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400">${(rep.commit_sha || '').slice(0, 7)}</span>
+            </div>
+            <p class="text-xs text-slate-400 mt-1">${t('branch')}: <span class="text-slate-200">${rep.branch}</span> • ${t('repo')}: <span class="text-slate-200">${rep.repository}</span></p>
+          </div>
+          <div class="px-4 py-2 rounded-xl font-extrabold text-sm border ${
+            isBlocked
+              ? 'bg-red-500/15 text-red-400 border-red-500/30'
+              : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+          }">
+            ${isBlocked ? t('decisionBlocked') : t('decisionAllowed')}
+          </div>
+        </div>
+
+        ${reasons.length > 0 ? `
+          <div class="mb-6 bg-red-950/30 border border-red-800/50 rounded-xl p-4">
+            <h4 class="text-sm font-bold text-red-300 mb-2">${t('reasonsTitle')}</h4>
+            <ul class="list-disc list-inside text-xs text-red-200 space-y-1">
+              ${reasons.map(r => `<li>${r}</li>`).join('')}
+            </ul>
+          </div>
+        ` : ''}
+
+        <!-- Tools Status Summary -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+          ${(rep.scans || []).map(s => `
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+              <p class="text-xs font-bold text-slate-300 font-mono">${s.tool}</p>
+              <p class="text-xs mt-1 ${s.status === 'completed' ? 'text-emerald-400' : 'text-amber-400'}">
+                ● ${s.status} (${(s.findings || []).length})
+              </p>
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- Findings & Fixes -->
+        <h4 class="font-bold text-white text-sm mb-3">${t('findingsTitle')} (${allFindings.length}):</h4>
+        ${allFindings.length === 0 ? `
+          <div class="p-6 bg-emerald-950/20 border border-emerald-800/40 rounded-xl text-center text-emerald-300 text-sm">
+            ${t('cleanCode')}
+          </div>
+        ` : `
+          <div class="space-y-4 max-h-[420px] overflow-y-auto ${listMargin}">
+            ${allFindings.map(f => `
+              <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold px-2 py-0.5 rounded border ${severityBadge(f.severity)}">${f.severity}</span>
+                    <span class="text-xs font-mono text-slate-400">[${f.tool}] ${f.rule_id}</span>
+                  </div>
+                  <span class="text-xs font-mono text-sky-400" dir="ltr">
+                    📄 ${f.file || 'N/A'}${f.line ? ':' + f.line : ''}
+                  </span>
+                </div>
+                <p class="text-sm font-semibold text-slate-200">${f.message}</p>
+                <div class="bg-emerald-950/30 border border-emerald-800/40 rounded-lg p-3 text-xs text-emerald-300">
+                  <strong>${t('fixLabel')}</strong> ${f.recommendation || t('defaultFix')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `}
+      `;
+    }
+
+    async function loadInitialReports() {
+      try {
+        const res = await fetch('/api/reports');
+        reports = await res.json();
+        updateStats();
+        applyLanguageUI();
+      } catch (e) {
+        console.error('Failed to load reports', e);
+      }
+    }
+
+    function connectWebSocket() {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${protocol}//${window.location.host}/ws/live`);
+
+      ws.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+        if (msg.type === 'NEW_REPORT' && msg.data) {
+          reports.unshift(msg.data);
+          updateStats();
+          selectReport(0);
+        }
+      };
+
+      ws.onclose = () => {
+        setTimeout(connectWebSocket, 3000);
+      };
+    }
+
+    applyLanguageUI();
+    loadInitialReports();
+    connectWebSocket();
+  </script>
+</body>
+</html>

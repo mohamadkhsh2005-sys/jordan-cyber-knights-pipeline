@@ -1,0 +1,23 @@
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Local scan reports & temporary outputs
+reports/
+custom_report.json
+bandit_report.json
+*.log
+
+# Local SQLite database for dashboard
+backend/*.db
+backend/*.sqlite3
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

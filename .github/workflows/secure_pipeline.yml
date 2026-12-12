@@ -2,7 +2,7 @@ name: Secure CI/CD Pipeline - Jordan Cyber Knights
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "**" ]
   pull_request:
     branches: [ "main" ]
 
@@ -13,7 +13,6 @@ jobs:
       - name: Checkout repository code
         uses: actions/checkout@v4
         with:
-          # مهم لـ TruffleHog حتى يفحص تاريخ التعديلات (Git History) بالكامل
           fetch-depth: 0
 
       - name: Set up Python 3.11
@@ -21,26 +20,52 @@ jobs:
         with:
           python-version: "3.11"
 
-      # البوابة 1: فحص الكود الساكن (SAST)
-      - name: Gate 1 - Bandit SAST Scan
+      - name: Install Python Dependencies & Bandit
         run: |
-          pip install bandit
-          bandit -r . -f json -o bandit_report.json || true
-          echo "Bandit scan finished."
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
 
-      # البوابة 2: كشف الأسرار والمفاتيح المسربة (Secret Scanning)
-      - name: Gate 2 - TruffleHog Secret Scan
-        uses: trufflesecurity/trufflehog@main
-        continue-on-error: true
-        with:
-          extra_args: --results=verified,unknown
+      - name: Install TruffleHog
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/trufflesecurity/trufflehog/main/scripts/install.sh | sh -s -- -b /usr/local/bin
 
-      # البوابة 3: فحص المكتبات الخارجية (SCA)
-      - name: Gate 3 - Trivy Dependency Scan
-        uses: aquasecurity/trivy-action@master
-        continue-on-error: true
+      - name: Install Trivy
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget apt-transport-https gnupg
+          wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | gpg --dearmor | sudo tee /usr/share/keyrings/trivy.gpg > /dev/null
+          echo "deb [signed-by=/usr/share/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb generic main" | sudo tee /etc/apt/sources.list.d/trivy.list
+          sudo apt-get update
+          sudo apt-get install -y trivy
+
+      - name: Run Unit Tests for Custom Analyzer
+        run: |
+          python -m unittest discover -s tests -v
+
+      - name: Run All 4 Security Scanners
+        run: |
+          mkdir -p reports
+          python -m custom_analyzer.cli . -o reports/custom.json || true
+          bandit -r . -x ./tests,./.venv,./backend,./pipeline,./custom_analyzer -f json -o reports/bandit.json || true
+          trufflehog filesystem . --json > reports/secrets.json || true
+          trivy fs --format json --output reports/trivy.json requirements.txt || true
+
+      - name: Evaluate Security Policy & Push to Dashboard
+        env:
+          DASHBOARD_BACKEND_URL: ${{ secrets.DASHBOARD_BACKEND_URL }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          python -m pipeline.policy_engine \
+            --policy policy/policy.json \
+            --custom reports/custom.json \
+            --bandit reports/bandit.json \
+            --trufflehog reports/secrets.json \
+            --trivy reports/trivy.json \
+            --output reports/unified_report.json
+
+      - name: Upload Unified Security Report Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          scan-type: 'fs'
-          scan-ref: '.'
-          format: 'table'
-          severity: 'CRITICAL,HIGH,MEDIUM'
+          name: unified-security-report
+          path: reports/unified_report.json
