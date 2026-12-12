@@ -40,7 +40,7 @@ jobs:
 
       - name: Run Unit Tests for Custom Analyzer
         run: |
-          python -m unittest discover -s tests -v
+          PYTHONPATH=. python -m unittest discover -s tests -t . -v
 
       - name: Run All 4 Security Scanners
         run: |
