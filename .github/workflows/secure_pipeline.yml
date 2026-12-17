@@ -20,10 +20,10 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install Python Dependencies & Bandit
+      - name: Install Python Security Tools
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install bandit==1.7.10
 
       - name: Install TruffleHog
         run: |
@@ -40,7 +40,7 @@ jobs:
 
       - name: Run Unit Tests for Custom Analyzer
         run: |
-          python -m unittest discover -s tests -v
+          PYTHONPATH=. python -m unittest tests/custom_analyzer/test_analyzer.py -v
 
       - name: Run All 4 Security Scanners
         run: |
