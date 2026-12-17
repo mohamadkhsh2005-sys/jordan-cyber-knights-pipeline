@@ -16,3 +16,4 @@ def find_student_by_name(name):
     return cursor.fetchall()
 def run_dynamic_code(user_input):
     return eval(user_input)
+#اا
