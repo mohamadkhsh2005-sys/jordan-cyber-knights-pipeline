@@ -39,10 +39,14 @@ jobs:
           sudo apt-get install -y trivy
 
       - name: Run Unit Tests for Custom Analyzer
+        env:
+          PYTHONPATH: .
         run: |
-          python -m unittest discover -s tests -v
+          python -m unittest discover -s tests -t . -v
 
       - name: Run All 4 Security Scanners
+        env:
+          PYTHONPATH: .
         run: |
           mkdir -p reports
           python -m custom_analyzer.cli . -o reports/custom.json || true
@@ -52,6 +56,7 @@ jobs:
 
       - name: Evaluate Security Policy & Push to Dashboard
         env:
+          PYTHONPATH: .
           DASHBOARD_BACKEND_URL: ${{ secrets.DASHBOARD_BACKEND_URL }}
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
