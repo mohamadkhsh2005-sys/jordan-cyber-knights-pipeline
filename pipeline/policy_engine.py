@@ -101,6 +101,65 @@ def evaluate_policy(
     }
 
 
+def write_github_summary(
+    unified_report: Dict[str, Any], evaluation: Dict[str, Any], changed_files: List[str]
+) -> None:
+    summary_path = os.getenv("GITHUB_STEP_SUMMARY")
+    if not summary_path:
+        return
+
+    file_counts: Dict[str, int] = {}
+    for bf in evaluation.get("blocking_findings", []):
+        fname = bf.get("file") or "N/A"
+        file_counts[fname] = file_counts.get(fname, 0) + 1
+
+    all_files = sorted(set(changed_files) | set(file_counts.keys()))
+    decision = evaluation["decision"]
+    badge = "✅ ALLOWED" if decision == "ALLOWED" else "⛔ BLOCKED"
+
+    lines = [
+        f"## 🛡️ Jordan Cyber Knights — Security Gate Report ({badge})",
+        "",
+        f"- **Decision:** `{decision}`",
+        f"- **Total Findings:** `{evaluation['total_findings']}` | **Blocking:** `{evaluation['blocking_findings_count']}`",
+        f"- **Commit:** `{unified_report.get('commit_sha', '')[:7]}` on `{unified_report.get('branch', '')}`",
+        "",
+    ]
+
+    if all_files:
+        lines.extend([
+            "### 📂 Per-File Status",
+            "| File | Findings | Status |",
+            "| :--- | :---: | :---: |",
+        ])
+        for fname in all_files:
+            cnt = file_counts.get(fname, 0)
+            status = "⛔ BLOCKED" if cnt > 0 else "✅ APPROVED"
+            lines.append(f"| `{fname}` | {cnt} | {status} |")
+        lines.append("")
+
+    if evaluation["blocking_findings"]:
+        lines.extend([
+            "### 🔍 Blocking Issues & Recommended Fixes",
+            "| Severity | Tool / Rule | File:Line | Issue | Recommended Fix |",
+            "| :---: | :---: | :---: | :--- | :--- |",
+        ])
+        for bf in evaluation["blocking_findings"]:
+            loc = f"{bf.get('file')}:{bf.get('line')}"
+            issue = str(bf.get("message", "")).replace("|", "/")
+            fix = str(bf.get("recommendation", "")).replace("|", "/")
+            lines.append(
+                f"| `{bf.get('severity')}` | `{bf.get('tool')}` / `{bf.get('rule_id')}` | `{loc}` | {issue} | {fix} |"
+            )
+        lines.append("")
+
+    try:
+        with open(summary_path, "a", encoding="utf-8") as sf:
+            sf.write("\n".join(lines) + "\n")
+    except Exception as exc:
+        print(f"[policy_engine] Warning: Could not write GitHub summary ({exc}).")
+
+
 def send_to_backend(backend_url: str, payload: Dict[str, Any]) -> None:
     if not backend_url:
         return
@@ -203,6 +262,9 @@ def main() -> int:
             print(f"     Issue: {bf.get('message')}")
             print(f"     Fix: {bf.get('recommendation')}")
     print("=" * 60)
+
+    # Write clean visual report directly to GitHub Actions Summary tab
+    write_github_summary(unified_report, evaluation, changed_files)
 
     # Send report to Manager Real-Time Dashboard
     send_to_backend(args.backend_url, unified_report)
