@@ -3,3 +3,5 @@ def greet(name: str) -> str:
 
 if __name__ == "__main__":
     print(greet("Jordan Cyber Knights"))
+
+# trigger scan
