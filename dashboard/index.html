@@ -51,24 +51,31 @@
   <!-- Main Content -->
   <main class="max-w-7xl mx-auto px-6 py-8 space-y-8">
 
-    <!-- Stats Cards -->
+    <!-- Stats Cards (Clickable Filters) -->
     <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+      <button id="card-ALL" onclick="setFilter('ALL')"
+        class="text-start bg-slate-900 border border-slate-800 hover:border-slate-600 rounded-2xl p-5 transition cursor-pointer focus:outline-none">
         <p id="ui-stat-total-lbl" class="text-slate-400 text-sm">إجمالي عمليات الفحص</p>
         <p id="stat-total" class="text-3xl font-extrabold text-white mt-2">0</p>
-      </div>
-      <div class="bg-slate-900 border border-red-900/40 rounded-2xl p-5">
+      </button>
+
+      <button id="card-BLOCKED" onclick="setFilter('BLOCKED')"
+        class="text-start bg-slate-900 border border-red-900/40 hover:border-red-500/70 rounded-2xl p-5 transition cursor-pointer focus:outline-none">
         <p id="ui-stat-blocked-lbl" class="text-slate-400 text-sm">أكواد تم منع نشرها (BLOCKED)</p>
         <p id="stat-blocked" class="text-3xl font-extrabold text-red-400 mt-2">0</p>
-      </div>
-      <div class="bg-slate-900 border border-emerald-900/40 rounded-2xl p-5">
+      </button>
+
+      <button id="card-ALLOWED" onclick="setFilter('ALLOWED')"
+        class="text-start bg-slate-900 border border-emerald-900/40 hover:border-emerald-500/70 rounded-2xl p-5 transition cursor-pointer focus:outline-none">
         <p id="ui-stat-allowed-lbl" class="text-slate-400 text-sm">أكواد آمنة ومقبولة (ALLOWED)</p>
         <p id="stat-allowed" class="text-3xl font-extrabold text-emerald-400 mt-2">0</p>
-      </div>
-      <div class="bg-slate-900 border border-amber-900/40 rounded-2xl p-5">
+      </button>
+
+      <button id="card-VULNS" onclick="setFilter('VULNS')"
+        class="text-start bg-slate-900 border border-amber-900/40 hover:border-amber-500/70 rounded-2xl p-5 transition cursor-pointer focus:outline-none">
         <p id="ui-stat-vulns-lbl" class="text-slate-400 text-sm">إجمالي الثغرات المكتشفة</p>
         <p id="stat-vulns" class="text-3xl font-extrabold text-amber-400 mt-2">0</p>
-      </div>
+      </button>
     </section>
 
     <!-- Live Feed Table + Details Split -->
@@ -76,8 +83,11 @@
 
       <!-- Pushes List -->
       <section class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden flex flex-col">
-        <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
-          <h2 id="ui-history-title" class="font-bold text-white">سجل أكواد الموظفين (Push History)</h2>
+        <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-2">
+          <div>
+            <h2 id="ui-history-title" class="font-bold text-white">سجل أكواد الموظفين (Push History)</h2>
+            <p id="ui-filter-badge" class="text-[11px] text-emerald-400 mt-0.5 font-semibold"></p>
+          </div>
           <span id="ui-history-hint" class="text-xs text-slate-400">اضغط على أي عملية للتفاصيل</span>
         </div>
         <div id="push-list" class="divide-y divide-slate-800 max-h-[650px] overflow-y-auto">
@@ -110,6 +120,11 @@
         historyTitle: 'سجل أكواد الموظفين (Push History)',
         historyHint: 'اضغط على أي عملية للتفاصيل',
         waiting: 'بانتظار وصول أول عملية Push من الموظفين...',
+        noMatch: 'لا توجد عمليات مطابقة لهذا الفلتر حالياً.',
+        filterALL: 'العرض الحالي: جميع العمليات',
+        filterBLOCKED: 'العرض الحالي: الأكواد الممنوعة (BLOCKED)',
+        filterALLOWED: 'العرض الحالي: الأكواد المقبولة (ALLOWED)',
+        filterVULNS: 'العرض الحالي: العمليات التي تحتوي على ثغرات',
         emptyTitle: 'اختر عملية Push من القائمة لعرض التشخيص الكامل',
         emptySub: 'سيظهر هنا سبب المنع، موقع الثغرة في الملف، والحل المقترح للموظف',
         badgeBlocked: '⛔ ممنوع النشر',
@@ -141,6 +156,11 @@
         historyTitle: 'Employee Code Pushes',
         historyHint: 'Click any push to inspect',
         waiting: 'Waiting for incoming employee code pushes...',
+        noMatch: 'No pushes match this filter right now.',
+        filterALL: 'Showing: All Scans',
+        filterBLOCKED: 'Showing: Blocked Pushes (BLOCKED)',
+        filterALLOWED: 'Showing: Allowed Pushes (ALLOWED)',
+        filterVULNS: 'Showing: Pushes With Findings',
         emptyTitle: 'Select a push from the list to inspect full diagnosis',
         emptySub: 'Blocking reasons, exact file/line locations, and remediation steps will appear here',
         badgeBlocked: '⛔ BLOCKED',
@@ -163,10 +183,58 @@
 
     let currentLang = localStorage.getItem('jck_lang') || 'ar';
     let reports = [];
+    let currentFilter = 'ALL';
     let selectedIndex = 0;
 
     function t(key) {
       return I18N[currentLang][key] || key;
+    }
+
+    function getFilteredEntries() {
+      return reports
+        .map((rep, idx) => ({ rep, idx }))
+        .filter(({ rep }) => {
+          if (currentFilter === 'BLOCKED') return rep.decision === 'BLOCKED';
+          if (currentFilter === 'ALLOWED') return rep.decision === 'ALLOWED';
+          if (currentFilter === 'VULNS') return (rep.policy_evaluation?.total_findings || 0) > 0;
+          return true;
+        });
+    }
+
+    function updateFilterCardStyles() {
+      const styles = {
+        ALL: 'ring-2 ring-slate-400',
+        BLOCKED: 'ring-2 ring-red-500',
+        ALLOWED: 'ring-2 ring-emerald-500',
+        VULNS: 'ring-2 ring-amber-500'
+      };
+      ['ALL', 'BLOCKED', 'ALLOWED', 'VULNS'].forEach(key => {
+        const el = document.getElementById(`card-${key}`);
+        if (!el) return;
+        el.classList.remove('ring-2', 'ring-slate-400', 'ring-red-500', 'ring-emerald-500', 'ring-amber-500');
+        if (currentFilter === key) {
+          el.classList.add(...styles[key].split(' '));
+        }
+      });
+
+      const badgeEl = document.getElementById('ui-filter-badge');
+      if (badgeEl) {
+        badgeEl.textContent = t(`filter${currentFilter}`);
+      }
+    }
+
+    function setFilter(filterKey) {
+      currentFilter = filterKey;
+      updateFilterCardStyles();
+      const filtered = getFilteredEntries();
+      if (filtered.length > 0) {
+        const stillVisible = filtered.some(item => item.idx === selectedIndex);
+        selectedIndex = stillVisible ? selectedIndex : filtered[0].idx;
+        selectReport(selectedIndex);
+      } else {
+        renderPushList();
+        renderEmptyDetails();
+      }
     }
 
     function applyLanguageUI() {
@@ -185,9 +253,12 @@
       document.getElementById('ui-history-title').textContent = t('historyTitle');
       document.getElementById('ui-history-hint').textContent = t('historyHint');
 
+      updateFilterCardStyles();
+      const filtered = getFilteredEntries();
       renderPushList();
-      if (reports.length > 0) {
-        selectReport(selectedIndex);
+      if (filtered.length > 0) {
+        const target = filtered.some(item => item.idx === selectedIndex) ? selectedIndex : filtered[0].idx;
+        selectReport(target);
       } else {
         renderEmptyDetails();
       }
@@ -238,10 +309,16 @@
         return;
       }
 
+      const filtered = getFilteredEntries();
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="p-8 text-center text-slate-500 text-sm">${t('noMatch')}</div>`;
+        return;
+      }
+
       const alignClass = currentLang === 'ar' ? 'text-right' : 'text-left';
       const activeBorder = currentLang === 'ar' ? 'border-r-4 border-emerald-400' : 'border-l-4 border-emerald-400';
 
-      container.innerHTML = reports.map((rep, idx) => {
+      container.innerHTML = filtered.map(({ rep, idx }) => {
         const isBlocked = rep.decision === 'BLOCKED';
         const isSelected = idx === selectedIndex;
         const shaShort = (rep.commit_sha || '').slice(0, 7) || 'local';
@@ -382,7 +459,7 @@
         if (msg.type === 'NEW_REPORT' && msg.data) {
           reports.unshift(msg.data);
           updateStats();
-          selectReport(0);
+          setFilter(currentFilter);
         }
       };
 

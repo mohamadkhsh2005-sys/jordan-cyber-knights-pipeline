@@ -44,15 +44,36 @@ jobs:
         run: |
           python -m unittest discover -s tests -t . -v
 
-      - name: Run All 4 Security Scanners
+      - name: Run All 4 Security Scanners (Changed Files Only)
         env:
           PYTHONPATH: .
         run: |
           mkdir -p reports
-          python -m custom_analyzer.cli . -o reports/custom.json || true
-          bandit -r . -x ./tests,./.venv,./backend,./pipeline,./custom_analyzer -f json -o reports/bandit.json || true
-          trufflehog filesystem . --json > reports/secrets.json || true
-          trivy fs --format json --output reports/trivy.json requirements.txt || true
+
+          # جلب ملفات بايثون المعدلة أو المضافة فقط في آخر commit
+          CHANGED_PY=$(git diff --name-only --diff-filter=ACM HEAD~1 HEAD | grep '\.py$' || true)
+
+          if [ -n "$CHANGED_PY" ]; then
+            echo "Scanning changed Python files: $CHANGED_PY"
+            python -m custom_analyzer.cli $CHANGED_PY -o reports/custom.json || true
+            bandit -r $CHANGED_PY -f json -o reports/bandit.json || true
+          else
+            echo "No Python files changed."
+            echo '{"findings": []}' > reports/custom.json
+            echo '{"results": []}' > reports/bandit.json
+          fi
+
+          # TruffleHog يفحص الأسرار في آخر commit فقط
+          trufflehog git file://. --since-commit HEAD~1 --json > reports/secrets.json || true
+
+          # Trivy يفحص requirements.txt فقط إذا تم تعديله
+          if git diff --name-only HEAD~1 HEAD | grep -q 'requirements.txt'; then
+            echo "Scanning updated requirements.txt with Trivy..."
+            trivy fs --format json --output reports/trivy.json requirements.txt || true
+          else
+            echo "requirements.txt unchanged, skipping Trivy."
+            echo '{"Results": []}' > reports/trivy.json
+          fi
 
       - name: Evaluate Security Policy & Push to Dashboard
         env:

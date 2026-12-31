@@ -14,3 +14,4 @@ def find_student_by_name(name):
     query = f"SELECT * FROM students WHERE name ='{name}'"
     cursor.execute(query)
     return cursor.fetchall()
+#nn
