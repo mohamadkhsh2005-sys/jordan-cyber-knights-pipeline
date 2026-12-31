@@ -32,9 +32,21 @@ def parse_custom_analyzer(report_path: str) -> Dict[str, Any]:
     try:
         with open(report_path, "r", encoding="utf-8") as f:
             data = json.load(f)
-        scans = data.get("scans", [])
-        if scans:
+
+        # 1) الصيغة الأصلية التي تحتوي على scans
+        scans = data.get("scans")
+        if isinstance(scans, list) and scans:
             return scans[0]
+
+        # 2) الصيغة المجمعة من الفحص لكل ملف (diff-based)
+        if "findings" in data and isinstance(data["findings"], list):
+            return _make_scan_entry(
+                tool="custom_analyzer",
+                status="completed",
+                findings=data["findings"],
+                error=None,
+            )
+
         return _make_scan_entry(
             tool="custom_analyzer",
             status="error",
