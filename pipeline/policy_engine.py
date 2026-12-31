@@ -4,6 +4,7 @@ import json
 import os
 import sys
 from typing import Any, Dict, List
+import urllib.parse
 import urllib.request
 
 from pipeline.adapters import (
@@ -105,6 +106,13 @@ def send_to_backend(backend_url: str, payload: Dict[str, Any]) -> None:
         return
     try:
         endpoint = backend_url.rstrip("/") + "/api/reports"
+        parsed = urllib.parse.urlparse(endpoint)
+        if parsed.scheme not in ("http", "https"):
+            print(
+                f"[policy_engine] Warning: Rejected unsupported backend URL scheme '{parsed.scheme}'."
+            )
+            return
+
         req_data = json.dumps(payload).encode("utf-8")
         req = urllib.request.Request(
             endpoint,
@@ -112,7 +120,7 @@ def send_to_backend(backend_url: str, payload: Dict[str, Any]) -> None:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        with urllib.request.urlopen(req, timeout=10) as resp:  # nosec B310
             print(f"[policy_engine] Report pushed to dashboard backend ({resp.status}).")
     except Exception as exc:
         print(
@@ -185,6 +193,15 @@ def main() -> int:
     print(f"Total Findings: {evaluation['total_findings']} | Blocking: {evaluation['blocking_findings_count']}")
     for reason in evaluation["reasons"]:
         print(f" - {reason}")
+
+    if evaluation["blocking_findings"]:
+        print("-" * 60)
+        print("BLOCKING FINDINGS DETAILS & REMEDIATION:")
+        for i, bf in enumerate(evaluation["blocking_findings"], start=1):
+            print(f"  {i}. [{bf.get('severity')}] ({bf.get('tool')}) {bf.get('rule_id')}")
+            print(f"     File: {bf.get('file')}:{bf.get('line')}")
+            print(f"     Issue: {bf.get('message')}")
+            print(f"     Fix: {bf.get('recommendation')}")
     print("=" * 60)
 
     # Send report to Manager Real-Time Dashboard
