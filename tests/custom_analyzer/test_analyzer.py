@@ -1,4 +1,4 @@
-import os
+﻿import os
 import tempfile
 import unittest
 from custom_analyzer.analyzer import analyze_file, run_scan
@@ -53,7 +53,7 @@ class TestCustomAnalyzer(unittest.TestCase):
         self.assertEqual(len(findings), 0)
 
     def test_run_scan_contract_schema(self):
-        report = run_scan("app.py")
+        report = run_scan(".")
         self.assertEqual(report["schema_version"], "1")
         self.assertEqual(len(report["scans"]), 1)
         scan = report["scans"][0]
