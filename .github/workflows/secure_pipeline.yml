@@ -44,7 +44,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -t . -v
 
-      - name: Run All 4 Security Scanners (Changed Files Only)
+      - name: Run All 4 Security Scanners (Per-File Diff Scanning)
         env:
           PYTHONPATH: .
         run: |
@@ -52,15 +52,72 @@ jobs:
 
           # جلب ملفات بايثون المعدلة أو المضافة فقط في آخر commit
           CHANGED_PY=$(git diff --name-only --diff-filter=ACM HEAD~1 HEAD | grep '\.py$' || true)
+          echo "$CHANGED_PY" > reports/changed_files.txt
+
+          # تهيئة ملفات التقارير المجمعة
+          echo '{"findings": []}' > reports/custom.json
+          echo '{"results": []}' > reports/bandit.json
 
           if [ -n "$CHANGED_PY" ]; then
-            echo "Scanning changed Python files: $CHANGED_PY"
-            python -m custom_analyzer.cli $CHANGED_PY -o reports/custom.json || true
-            bandit -r $CHANGED_PY -f json -o reports/bandit.json || true
+            echo "=============================================="
+            echo "Scanning changed Python files (one by one):"
+            echo "$CHANGED_PY"
+            echo "=============================================="
+
+            # فحص كل ملف لحاله ودمج النتائج
+            python - << 'EOF'
+          import json, os, subprocess, pathlib
+
+          changed_files = [f.strip() for f in pathlib.Path("reports/changed_files.txt").read_text().splitlines() if f.strip()]
+          all_custom_findings = []
+          all_bandit_results = []
+
+          for fpath in changed_files:
+              if not os.path.exists(fpath):
+                  continue
+              print(f"--- Scanning file: {fpath} ---")
+
+              # 1) Custom Analyzer per file
+              tmp_custom = "reports/_tmp_custom.json"
+              if os.path.exists(tmp_custom):
+                  os.remove(tmp_custom)
+              res_c = subprocess.run(
+                  ["python", "-m", "custom_analyzer.cli", fpath, "-o", tmp_custom],
+                  capture_output=True, text=True
+              )
+              if os.path.exists(tmp_custom):
+                  try:
+                      data = json.loads(pathlib.Path(tmp_custom).read_text(encoding="utf-8"))
+                      findings = data.get("findings", data if isinstance(data, list) else [])
+                      all_custom_findings.extend(findings)
+                      print(f"  [custom_analyzer] {fpath}: {len(findings)} finding(s)")
+                  except Exception as e:
+                      print(f"  [custom_analyzer] parse error on {fpath}: {e}")
+              else:
+                  print(f"  [custom_analyzer] skipped/no file generated for {fpath} (stderr: {res_c.stderr.strip()})")
+
+              # 2) Bandit per file
+              tmp_bandit = "reports/_tmp_bandit.json"
+              if os.path.exists(tmp_bandit):
+                  os.remove(tmp_bandit)
+              subprocess.run(
+                  ["bandit", "-f", "json", "-o", tmp_bandit, fpath],
+                  capture_output=True, text=True
+              )
+              if os.path.exists(tmp_bandit):
+                  try:
+                      data = json.loads(pathlib.Path(tmp_bandit).read_text(encoding="utf-8"))
+                      results = data.get("results", [])
+                      all_bandit_results.extend(results)
+                      print(f"  [bandit] {fpath}: {len(results)} finding(s)")
+                  except Exception as e:
+                      print(f"  [bandit] parse error on {fpath}: {e}")
+
+          pathlib.Path("reports/custom.json").write_text(json.dumps({"findings": all_custom_findings}, indent=2), encoding="utf-8")
+          pathlib.Path("reports/bandit.json").write_text(json.dumps({"results": all_bandit_results}, indent=2), encoding="utf-8")
+          EOF
           else
             echo "No Python files changed."
-            echo '{"findings": []}' > reports/custom.json
-            echo '{"results": []}' > reports/bandit.json
           fi
 
           # TruffleHog يفحص الأسرار في آخر commit فقط
