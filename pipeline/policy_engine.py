@@ -152,6 +152,12 @@ def main() -> int:
 
     evaluation = evaluate_policy(scans, policy)
 
+    changed_files: List[str] = []
+    changed_list_path = "reports/changed_files.txt"
+    if os.path.exists(changed_list_path):
+        with open(changed_list_path, "r", encoding="utf-8") as cf:
+            changed_files = [line.strip() for line in cf.read().splitlines() if line.strip()]
+
     unified_report = {
         "schema_version": "1",
         "run_id": args.run_id,
@@ -162,6 +168,7 @@ def main() -> int:
         "commit_message": args.commit_message,
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "decision": evaluation["decision"],
+        "changed_files": changed_files,
         "policy_evaluation": evaluation,
         "scans": scans,
     }
